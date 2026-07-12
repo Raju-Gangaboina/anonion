@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ANONION — Anonymous Campus Voice</title>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,400&display=swap"
+    rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+
+  <!-- LOCAL SENTIMENT ENGINE -->
+  <!-- Honesty note: this is a small rule-based keyword/lexicon matcher that
+       runs entirely in the browser. It is NOT a machine-learning model and
+       makes no API/network calls to any AI service. It's labeled as a
+       "Sentiment Engine" (not "AI") throughout the UI for that reason. -->
+  <script>
+    window.SENTIMENT_ENGINE_STATUS = { ready: true, loading: false, error: null };
+
+    class SentimentEngine {
+      constructor() {
+        this.emotions = {
+          joy: ['happy', 'good', 'great', 'love', 'app', 'liked', 'awesome', 'nice', 'best', 'excellent', 'amazing', 'fun', 'enjoy', 'support', 'clean', 'helpful', 'beautiful', 'wonderful', 'exciting', 'glad', 'thrilled', 'perfect', 'fantastic'],
+          sadness: ['sad', 'bad', 'sorry', 'unhappy', 'depressed', 'gloomy', 'miserable', 'heartbroken', 'down', 'blue', 'crying', 'tears', 'loss', 'miss', 'grief', 'regret'],
+          anger: ['angry', 'hate', 'mad', 'furious', 'annoyed', 'irritated', 'resent', 'rage', 'hostile', 'insult', 'worst', 'awful', 'terrible', 'dirty', 'rude', 'slow', 'boring', 'noisy', 'broken', 'fail', 'stupid', 'idiot', 'useless'],
+          fear: ['scared', 'afraid', 'fear', 'terrified', 'nervous', 'anxious', 'worried', 'panic', 'horror', 'dread', 'frightened', 'stress', 'unsafe', 'danger'],
+          love: ['adore', 'cherish', 'passion', 'lovely', 'sweet', 'cute', 'darling', 'beloved', 'crush', 'obsessed'],
+          surprise: ['wow', 'omg', 'surprise', 'shock', 'amaze', 'astonish', 'startle', 'unbelievable', 'crazy', 'insane', 'unexpected']
+        };
+        this.intensifiers = ['very', 'so', 'extremely', 'really', 'super', 'absolutely', 'totally', 'highly'];
+        this.negations = ['not', 'no', 'never', 'dont', "don't", 'cant', "can't", 'wont', "won't"];
+      }
+
+      async analyze(text) {
+        // Simulate network delay for realism
+        await new Promise(r => setTimeout(r, 400));
+
+        const lowerText = text.toLowerCase();
+        const words = lowerText.split(/\s+/);
+
+        let scores = { joy: 0, sadness: 0, anger: 0, fear: 0, love: 0, surprise: 0 };
+        let maxScore = 0;
+        let detected = 'neutral';
+
+        // Heuristic Analysis
+        words.forEach((word, index) => {
+          // Check previous word for negation/intensity
+          const prevWord = index > 0 ? words[index - 1] : '';
+          let multiplier = 1;
+
+          if (this.intensifiers.includes(prevWord)) multiplier = 1.5;
+          if (this.negations.includes(prevWord)) multiplier = -1;
+
+          for (const [emotion, keywords] of Object.entries(this.emotions)) {
+            if (keywords.some(k => word.includes(k))) {
+              if (multiplier === -1) {
+                // Negation Logic (Simple flip)
+                if (emotion === 'joy') scores['sadness'] += 1;
+                else if (emotion === 'love') scores['anger'] += 1;
+                else scores['joy'] += 0.5; // "Not sad" is slightly positive
+              } else {
+                scores[emotion] += 1 * multiplier;
+              }
+            }
+          }
+        });
+
+        // Find max
+        for (const [emotion, score] of Object.entries(scores)) {
+          if (score > maxScore) {
+            maxScore = score;
+            detected = emotion;
+          }
+        }
+
+        // Calculate pseudo-confidence (0.6 to 0.99)
+        let confidence = 0.6 + (Math.min(maxScore, 5) * 0.08);
+        if (maxScore === 0) confidence = 0.0;
+
+        return { label: detected, score: confidence };
+      }
+    }
+
+    const sentimentEngine = new SentimentEngine();
+
+    window.analyzeTextAI = async function (text) {
+      console.log('🔎 Sentiment Engine analyzing:', text);
+      return await sentimentEngine.analyze(text);
+    };
+
+    // Ready immediately — nothing to download, it's just local keyword logic
+    setTimeout(() => {
+      window.dispatchEvent(new Event('ai-ready'));
+      if (window.showToast) window.showToast('✨', 'Sentiment detection ready');
+    }, 1000);
+
+  </script>
+
+  <script src="script.js" defer></script>
+</head>
+
+<body>
+
+  <div class="app">
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+      <div class="sidebar-logo">
+        <div class="logo-mark ">
+          <div class="logo-icon">🧅</div>
+          <div>
+            <div class="logo-text">ANON<span>ION</span></div>
+            <div class="logo-sub">Campus Voice Platform</div>
+          </div>
+        </div>
+      </div>
+
+      <nav class="nav-section">
+        <div class="nav-label">Navigation</div>
+        <div class="nav-item active" onclick="navigate('feed',this)">
+          <span class="icon">💬</span>
+          <span>Feedback Feed</span>
+        </div>
+        <div class="nav-item" onclick="navigate('events',this)">
+          <span class="icon">📅</span>
+          <span>Events</span>
+        </div>
+        <div class="nav-item" onclick="navigate('polls',this)">
+          <span class="icon">📊</span>
+          <span>Polls</span>
+        </div>
+        <div class="nav-item" onclick="navigate('upcoming',this)">
+          <span class="icon">🔜</span>
+          <span>Upcoming Events</span>
+        </div>
+        <div class="nav-item" onclick="navigate('gallery',this)">
+          <span class="icon">📸</span>
+          <span>Gallery</span>
+        </div>
+        <div class="nav-item" onclick="navigate('trending',this)">
+          <span class="icon">🔥</span>
+          <span>Trending Topics</span>
+          <span class="nav-badge" id="trending-badge">0</span>
+        </div>
+        <div class="nav-item" onclick="navigate('analytics',this)">
+          <span class="icon">📊</span>
+          <span>Analytics</span>
+        </div>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="admin-toggle" onclick="handleAdminClick()">
+          <span>🍬</span>
+          <span id="admin-btn-text">Admin Panel</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- MAIN -->
+    <main class="main">
+      <!-- TOPBAR -->
+      <div class="topbar">
+        <div class="topbar-title">
+          Dashboard
+          <span id="page-subtitle">Feedback Feed</span>
+        </div>
+        <div class="search-wrap">
+          <span class="search-icon">🔍</span>
+          <input type="text" class="search-input" placeholder="Search feedback, events, topics...">
+        </div>
+        <div class="topbar-right">
+          <button class="btn btn-primary" onclick="openFeedbackModal()">
+            ➕ Submit Feedback
+          </button>
+        </div>
+      </div>
+
+      <!-- CONTENT -->
+      <div class="content">
+
+        <!-- FEED PAGE -->
+        <div id="page-feed" class="page active">
+          <div class="stats-grid">
+            <div class="stat-card">
+              <div class="stat-icon">💬</div>
+              <div class="stat-val" id="stat-total">0</div>
+              <div class="stat-label">Total Feedback</div>
+              <div class="stat-change">--</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-icon">😊</div>
+              <div class="stat-val" id="stat-pos">0%</div>
+              <div class="stat-label">Positive</div>
+              <div class="stat-change">--</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-icon">😟</div>
+              <div class="stat-val" id="stat-neg">0%</div>
+              <div class="stat-label">Negative</div>
+              <div class="stat-change">--</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-icon">⚡</div>
+              <div class="stat-val" id="stat-neu">0%</div>
+              <div class="stat-label">Neutral</div>
+              <div class="stat-change">--</div>
+            </div>
+          </div>
+
+          <div class="feed-header">
+            <div class="feed-title">Recent Feedback</div>
+            <div class="filter-row">
+              <div class="filter-chip active" onclick="filterFeed('all',this)">All</div>
+              <div class="filter-chip" onclick="filterFeed('facilities',this)">Facilities</div>
+              <div class="filter-chip" onclick="filterFeed('events',this)">Events</div>
+              <div class="filter-chip" onclick="filterFeed('academics',this)">Academics</div>
+              <div class="filter-chip" onclick="filterFeed('dining',this)">Dining</div>
+            </div>
+          </div>
+
+          <div id="feedback-list"></div>
+        </div>
+
+        <!-- EVENTS PAGE -->
+        <div id="page-events" class="page">
+          <div class="feed-header">
+            <div class="feed-title">Campus Events</div>
+            <div class="filter-row">
+              <div class="filter-chip active" onclick="filterEvents('all',this)">All Events</div>
+              <div class="filter-chip" onclick="filterEvents('cultural',this)">Cultural</div>
+              <div class="filter-chip" onclick="filterEvents('sports',this)">Sports</div>
+              <div class="filter-chip" onclick="filterEvents('academic',this)">Academic</div>
+              <div class="filter-chip" onclick="filterEvents('social',this)">Social</div>
+            </div>
+          </div>
+          <div id="events-grid" class="events-grid"></div>
+        </div>
+
+        <!-- UPCOMING EVENTS PAGE -->
+        <div id="page-upcoming" class="page">
+          <div class="feed-header">
+            <div class="feed-title">Upcoming Events</div>
+          </div>
+          <div id="upcoming-events-grid" class="events-grid"></div>
+        </div>
+
+        <!-- SEARCH RESULTS PAGE -->
+        <div id="page-search" class="page">
+          <div class="feed-header">
+            <div class="feed-title">Search Results</div>
+            <div class="filter-row">
+              <div class="filter-chip active" onclick="filterSearch('all',this)">All</div>
+              <div class="filter-chip" onclick="filterSearch('events',this)">Events</div>
+              <div class="filter-chip" onclick="filterSearch('feedbacks',this)">Feedbacks</div>
+              <div class="filter-chip" onclick="filterSearch('gallery',this)">Gallery</div>
+            </div>
+          </div>
+          <div id="search-results-container"></div>
+        </div>
+
+        <!-- POLLS PAGE -->
+        <!-- POLLS PAGE -->
+        <section id="page-polls" class="page">
+          <header class="feed-header">
+            <h2>Campus Polls & Surveys</h2>
+          </header>
+
+          <div id="active-polls-grid" class="polls-grid">
+            <!-- Poll cards injected here -->
+          </div>
+        </section>
+
+        <!-- GALLERY PAGE -->
+        <div id="page-gallery" class="page">
+          <div class="feed-header">
+            <div class="feed-title">Campus Gallery</div>
+            <div class="filter-row">
+              <div class="filter-chip active" onclick="filterGallery('all',this)">All</div>
+              <div class="filter-chip" onclick="filterGallery('events',this)">Events</div>
+              <div class="filter-chip" onclick="filterGallery('campus',this)">Campus Life</div>
+              <div class="filter-chip" onclick="filterGallery('sports',this)">Sports</div>
+              <div class="filter-chip" onclick="filterGallery('cultural',this)">Cultural</div>
+            </div>
+          </div>
+
+          <!-- Photo Upload Section (Visible to Admin) -->
+          <div id="gallery-upload-section" class="photo-upload-section" style="display:none;">
+            <div class="section-title">📸 Upload Event Photos</div>
+            <div class="file-upload-area" id="dropArea" onclick="document.getElementById('photoInput').click()">
+              <div class="upload-icon">📷</div>
+              <div class="upload-text">Click to browse or drag photos here</div>
+              <div class="upload-hint">Supports: JPG, PNG, GIF (Max 5MB each)</div>
+            </div>
+            <input type="file" id="photoInput" class="file-input" accept="image/*" multiple>
+            <div id="photoPreview" class="preview-grid"></div>
+            <div id="uploadActions" style="margin-top:15px;display:none;gap:10px;justify-content:flex-end;">
+              <button class="btn btn-ghost" onclick="clearPhotoPreview()">Clear All</button>
+              <button class="btn btn-primary" onclick="uploadPhotos()">Upload Photos</button>
+            </div>
+          </div>
+
+          <div id="gallery-grid" class="gallery-grid"></div>
+        </div>
+
+        <!-- TRENDING PAGE -->
+        <div id="page-trending" class="page">
+          <div class="section-card">
+            <div class="section-title">❤️ Most Loved Events</div>
+            <div id="trending-list" class="trending-list"></div>
+          </div>
+          <div class="section-card">
+            <div class="section-title">📊 Category Sentiment</div>
+            <div id="category-sentiment"></div>
+          </div>
+        </div>
+
+        <!-- ANALYTICS PAGE -->
+        <div id="page-analytics" class="page">
+          <div class="section-card">
+            <div class="section-title">📈 Feedback by Category</div>
+            <div id="analytics-cats"></div>
+          </div>
+          <div class="section-card">
+            <div class="section-title">💚 Sentiment Trend</div>
+            <div id="analytics-sentiment"></div>
+          </div>
+        </div>
+
+        <!-- ADMIN PAGE -->
+        <div id="page-admin" class="page">
+          <!-- Admin Header with Logout -->
+          <div class="admin-page-header"
+            style="display:flex; align-items:center; justify-content:space-between; margin-bottom:24px;">
+            <div class="feed-title" style="margin:0;">🛡️ Admin Dashboard</div>
+            <button class="btn btn-logout" onclick="logoutAdmin()"
+              style="background: linear-gradient(135deg, #ff4d6d, #c9184a); color:#fff; border:none; padding:10px 24px; border-radius:12px; font-weight:600; font-size:14px; cursor:pointer; display:flex; align-items:center; gap:8px; transition: all 0.3s ease; box-shadow: 0 4px 15px rgba(255,77,109,0.3);">
+              🚪 Log Out
+            </button>
+          </div>
+
+          <!-- Data Backup Section -->
+          <div class="section-card" style="margin-bottom: 24px;">
+            <div class="section-title">💾 Data Backup</div>
+            <div style="opacity:0.7; font-size:13px; margin-bottom:14px;">
+              All data lives only in this browser's local storage — nothing is sent to a server.
+              Export a backup before clearing browser data, or to move your data to another device.
+            </div>
+            <div style="display:flex; gap:12px; flex-wrap:wrap;">
+              <button class="btn btn-primary" onclick="exportAllData()">⬇️ Export Backup (JSON)</button>
+              <button class="btn btn-ghost" onclick="document.getElementById('importDataInput').click()">⬆️ Import Backup</button>
+              <input type="file" id="importDataInput" accept="application/json" style="display:none"
+                onchange="importAllData(event)">
+            </div>
+          </div>
+
+          <!-- Pending Feedback Section -->
+          <div class="section-card" style="margin-bottom: 24px;">
+            <div class="section-title">⏳ Pending Feedback</div>
+            <table class="admin-table">
+              <thead>
+                <tr>
+                  <th>Anonymous ID</th>
+                  <th>Category</th>
+                  <th>Sentiment</th>
+                  <th>Message</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="admin-pending-table"></tbody>
+            </table>
+          </div>
+
+          <!-- Manage Upcoming Events -->
+          <div class="section-card" style="margin-bottom: 24px;">
+            <div class="feed-header" style="margin-bottom: 12px;">
+              <div class="section-title" style="margin-bottom:0;">🔜 Manage Upcoming Events</div>
+              <button class="btn btn-accent" onclick="openAddEventModal('upcoming')">➕ Add Upcoming Event</button>
+            </div>
+            <table class="admin-table">
+              <thead>
+                <tr>
+                  <th>Event</th>
+                  <th>Date</th>
+                  <th>Category</th>
+                  <th>Registrations</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="admin-upcoming-table"></tbody>
+            </table>
+          </div>
+
+          <!-- Manage Past Events -->
+          <div class="section-card" style="margin-bottom: 24px;">
+            <div class="feed-header" style="margin-bottom: 12px;">
+              <div class="section-title" style="margin-bottom:0;"> Manage Past Events</div>
+              <button class="btn btn-ghost" onclick="openAddEventModal('past')">➕ Add Past Event</button>
+            </div>
+            <table class="admin-table">
+              <thead>
+                <tr>
+                  <th>Event</th>
+                  <th>Date</th>
+                  <th>Category</th>
+                  <th>Feedbacks</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="admin-past-table"></tbody>
+            </table>
+          </div>
+
+          <!-- Polls Management -->
+          <div class="admin-section admin-poll-layout">
+            <div class="admin-poll-creator">
+              <div class="poll-form-title">📊 Create New Poll</div>
+              <div class="poll-input-group">
+                <input type="text" id="new-poll-question" placeholder="Ask a question..." class="input-field"
+                  style="font-size:16px; padding:12px 16px;">
+                <div class="option-input-group">
+                  <input type="text" id="new-poll-opt1" placeholder="Option 1" class="input-field">
+                  <input type="text" id="new-poll-opt2" placeholder="Option 2" class="input-field">
+                </div>
+                <input type="text" id="new-poll-opt3" placeholder="Option 3 (Optional)" class="input-field">
+              </div>
+              <div class="poll-actions">
+                <button class="btn btn-primary" onclick="createPoll()" style="padding:10px 24px;">Launch Poll
+                  🚀</button>
+              </div>
+            </div>
+
+            <h3 style="margin-top:20px; margin-bottom:15px; font-size:16px; opacity:0.8;">Active Polls</h3>
+            <div id="admin-polls-list" class="admin-polls-grid">
+              <!-- Polls list -->
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </main>
+  </div>
+
+  <!-- FEEDBACK MODAL -->
+  <div id="feedback-modal" class="modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <div class="modal-title">Submit Anonymous Feedback</div>
+        <button class="modal-close" onclick="closeModal('feedback-modal')">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label class="form-label">Category</label>
+          <select id="f-category" class="form-select">
+            <option value="facilities">Facilities</option>
+            <option value="events">Events</option>
+            <option value="academics">Academics</option>
+            <option value="dining">Dining</option>
+            <option value="campus">Campus Life</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Related Event (Optional)</label>
+          <select id="f-event" class="form-select">
+            <option value="">No specific event</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Your Feedback</label>
+          <textarea id="f-text" class="form-textarea" placeholder="Share your thoughts anonymously..."></textarea>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Detected Sentiment</label>
+          <div id="sentiment-preview" class="sentiment-preview">
+            <span class="sentiment-badge neutral">😐 Neutral</span>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" onclick="closeModal('feedback-modal')">Cancel</button>
+        <button class="btn btn-primary" onclick="submitFeedback()">Submit Anonymously</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ADD EVENT MODAL -->
+  <div id="event-modal" class="modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <div class="modal-title">Create New Event</div>
+        <button class="modal-close" onclick="closeModal('event-modal')">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label class="form-label">Event Name</label>
+          <input type="text" id="new-event-name" class="form-input" placeholder="e.g. Annual Tech Fest">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Description</label>
+          <textarea id="new-event-desc" class="form-textarea" placeholder="Event description..."></textarea>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Event Date</label>
+          <input type="date" id="new-event-date" class="form-input">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Category</label>
+          <select id="new-event-cat" class="form-select">
+            <option value="cultural">Cultural</option>
+            <option value="sports">Sports</option>
+            <option value="academic">Academic</option>
+            <option value="social">Social</option>
+            <option value="technical">Technical</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Event Banner (Optional)</label>
+          <div class="file-upload-area" onclick="document.getElementById('eventBannerInput').click()">
+            <div class="upload-icon">🖼️</div>
+            <div class="upload-text">Click to upload event banner</div>
+            <div class="upload-hint">JPG, PNG (Max 5MB)</div>
+          </div>
+          <input type="file" id="eventBannerInput" class="file-input" accept="image/*">
+          <div id="bannerPreview" class="preview-grid"></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" onclick="closeModal('event-modal')">Cancel</button>
+        <button class="btn btn-primary" onclick="addEvent()">Create Event</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- EVENT DETAIL MODAL -->
+  <div id="event-detail-modal" class="detail-modal">
+    <div class="detail-content">
+      <div class="detail-header" id="event-detail-header">
+        <button class="detail-close" onclick="closeEventDetail()">✕</button>
+      </div>
+      <div class="detail-body">
+        <div class="detail-cat" id="event-detail-cat"></div>
+        <div class="detail-name" id="event-detail-name"></div>
+        <div class="detail-meta">
+          <div class="detail-meta-item">
+            <span>📅</span>
+            <span id="event-detail-date"></span>
+          </div>
+          <div class="detail-meta-item">
+            <span>💬</span>
+            <span id="event-detail-feedback-count"></span>
+          </div>
+        </div>
+        <div class="detail-desc" id="event-detail-desc"></div>
+
+        <!-- Feedback Section -->
+        <div class="event-feedback-section">
+          <div class="section-title">💬 Share Your Feedback</div>
+          <div class="feedback-form">
+            <textarea id="event-feedback-text" class="feedback-input"
+              placeholder="Share your experience with this event..."></textarea>
+            <div class="feedback-rating">
+              <button class="rating-btn" data-rating="positive" onclick="selectEventRating(this)">
+                <span>😊</span> Positive
+              </button>
+              <button class="rating-btn" data-rating="neutral" onclick="selectEventRating(this)">
+                <span>😐</span> Neutral
+              </button>
+              <button class="rating-btn" data-rating="negative" onclick="selectEventRating(this)">
+                <span>😟</span> Negative
+              </button>
+            </div>
+            <button class="btn btn-primary" style="width:100%;" onclick="submitEventFeedback()">Submit Feedback</button>
+          </div>
+
+          <div class="section-title" style="margin-top:20px;">Recent Feedback (<span
+              id="event-feedbacks-count">0</span>)</div>
+          <div id="event-feedbacks-list" class="event-feedbacks-list"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- REGISTRATION MODAL -->
+  <div id="registration-modal" class="modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <div class="modal-title">Event Registration</div>
+        <button class="modal-close" onclick="closeModal('registration-modal')">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label class="form-label">Full Name</label>
+          <input type="text" id="reg-name" class="form-input" placeholder="John Doe">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Email Address</label>
+          <input type="email" id="reg-email" class="form-input" placeholder="john@example.com">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Student ID</label>
+          <input type="text" id="reg-student-id" class="form-input" placeholder="S12345678">
+        </div>
+        <input type="hidden" id="reg-event-id">
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" onclick="closeModal('registration-modal')">Cancel</button>
+        <button class="btn btn-primary" onclick="submitRegistration()">Register</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ADMIN LOGIN MODAL -->
+  <div id="login-modal" class="modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <div class="modal-title">Admin Login</div>
+        <button class="modal-close" onclick="closeAdminLogin()">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="login-error" class="error-msg">Invalid credentials. Please try again.</div>
+        <div class="form-group">
+          <label class="form-label">Username</label>
+          <input type="text" id="admin-username" class="form-input" placeholder="admin">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Password</label>
+          <input type="password" id="admin-password" class="form-input" placeholder="••••••••">
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" onclick="closeAdminLogin()">Cancel</button>
+        <button class="btn btn-primary" onclick="attemptAdminLogin()">Login</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ADMIN REGISTRATIONS MODAL -->
+  <div id="admin-registrations-modal" class="modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <div class="modal-title">Event Registrations</div>
+        <button class="modal-close" onclick="closeModal('admin-registrations-modal')">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="admin-reg-list"></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-primary" onclick="closeModal('admin-registrations-modal')">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div id="toast" class="toast">
+    <div id="toast-icon" class="toast-icon"></div>
+    <div id="toast-msg" class="toast-msg"></div>
+  </div>
+
+
+</body>
+
+</html>
